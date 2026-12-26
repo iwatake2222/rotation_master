@@ -102,8 +102,12 @@ Matrix Matrix::operator+(const Matrix& right) const
     const Matrix& left = *this;
     if ((left.m_rows != right.m_rows) || (left.m_cols != right.m_cols)) throw std::out_of_range("Invalid index");
     Matrix ret(left.m_rows, right.m_cols);
-    for (int32_t i = 0; i < m_rows * m_cols; i++) {
-        ret[i] = left[i] + right[i];
+    const int32_t count = m_rows * m_cols;
+    const float* lhs = left.m_data_array.data();
+    const float* rhs = right.m_data_array.data();
+    float* dst = ret.m_data_array.data();
+    for (int32_t i = 0; i < count; i++) {
+        dst[i] = lhs[i] + rhs[i];
     }
     return ret;
 }
@@ -113,8 +117,12 @@ Matrix Matrix::operator-(const Matrix& right) const
     const Matrix& left = *this;
     if ((left.m_rows != right.m_rows) || (left.m_cols != right.m_cols)) throw std::out_of_range("Invalid index");
     Matrix ret(left.m_rows, right.m_cols);
-    for (int32_t i = 0; i < m_rows * m_cols; i++) {
-        ret[i] = left[i] - right[i];
+    const int32_t count = m_rows * m_cols;
+    const float* lhs = left.m_data_array.data();
+    const float* rhs = right.m_data_array.data();
+    float* dst = ret.m_data_array.data();
+    for (int32_t i = 0; i < count; i++) {
+        dst[i] = lhs[i] - rhs[i];
     }
     return ret;
 }
@@ -123,8 +131,11 @@ Matrix Matrix::operator*(const float& k) const
 {
     const Matrix& left = *this;
     Matrix ret(left.m_rows, left.m_cols);
-    for (int32_t i = 0; i < m_rows * m_cols; i++) {
-        ret[i] = left[i] * k;
+    const int32_t count = m_rows * m_cols;
+    const float* lhs = left.m_data_array.data();
+    float* dst = ret.m_data_array.data();
+    for (int32_t i = 0; i < count; i++) {
+        dst[i] = lhs[i] * k;
     }
     return ret;
 }
@@ -134,12 +145,21 @@ Matrix Matrix::operator*(const Matrix& right) const
     const Matrix& left = *this;
     if (left.m_cols != right.m_rows) throw std::out_of_range("Invalid index");
     Matrix ret(left.m_rows, right.m_cols);
-    for (int32_t row = 0; row < left.m_rows; row++) {
-        for (int32_t col = 0; col < right.m_cols; col++) {
-            ret(row, col) = 0.0f;
-            for (int32_t i = 0; i < left.m_cols; i++) {
-                ret(row, col) += left(row, i) * right(i, col);
+    const int32_t rows = left.m_rows;
+    const int32_t inner = left.m_cols;
+    const int32_t cols = right.m_cols;
+    const float* lhs = left.m_data_array.data();
+    const float* rhs = right.m_data_array.data();
+    float* dst = ret.m_data_array.data();
+    for (int32_t row = 0; row < rows; row++) {
+        const float* lhs_row = lhs + static_cast<size_t>(row) * inner;
+        float* dst_row = dst + static_cast<size_t>(row) * cols;
+        for (int32_t col = 0; col < cols; col++) {
+            float sum = 0.0f;
+            for (int32_t i = 0; i < inner; i++) {
+                sum += lhs_row[i] * rhs[static_cast<size_t>(i) * cols + col];
             }
+            dst_row[col] = sum;
         }
     }
     return ret;
@@ -148,9 +168,12 @@ Matrix Matrix::Transpose() const
 {
     const Matrix& mat = *this;
     Matrix ret(mat.m_cols, mat.m_rows);
+    const float* src = mat.m_data_array.data();
+    float* dst = ret.m_data_array.data();
     for (int32_t row = 0; row < m_rows; row++) {
+        const float* src_row = src + static_cast<size_t>(row) * m_cols;
         for (int32_t col = 0; col < m_cols; col++) {
-            ret(col, row) = mat(row, col);
+            dst[static_cast<size_t>(col) * m_rows + row] = src_row[col];
         }
     }
     return ret;
@@ -162,23 +185,29 @@ Matrix Matrix::Inverse() const
         throw std::out_of_range("Invalid shape");
     }
     Matrix mat = *this;
-    int32_t n = mat.m_rows;
+    const int32_t n = mat.m_rows;
     Matrix ret = Identity(n);
+    float* mat_data = mat.m_data_array.data();
+    float* ret_data = ret.m_data_array.data();
     for (int32_t y = 0; y < n; y++) {
-        if (mat(y, y) == 0) {
+        float* mat_row_y = mat_data + static_cast<size_t>(y) * n;
+        float* ret_row_y = ret_data + static_cast<size_t>(y) * n;
+        if (mat_row_y[y] == 0) {
             throw std::out_of_range("Tried to calculate an inverse of non - singular matrix");
         }
-        float scale_to_1 = 1.0f / mat(y, y);
+        const float scale_to_1 = 1.0f / mat_row_y[y];
         for (int32_t x = 0; x < n; x++) {
-            mat(y, x) *= scale_to_1;
-            ret(y, x) *= scale_to_1;
+            mat_row_y[x] *= scale_to_1;
+            ret_row_y[x] *= scale_to_1;
         }
         for (int32_t yy = 0; yy < n; yy++) {
             if (yy != y) {
-                float scale_to_0 = mat(yy, y);
+                float* mat_row_yy = mat_data + static_cast<size_t>(yy) * n;
+                float* ret_row_yy = ret_data + static_cast<size_t>(yy) * n;
+                const float scale_to_0 = mat_row_yy[y];
                 for (int32_t x = 0; x < n; x++) {
-                    mat(yy, x) -= mat(y, x) * scale_to_0;
-                    ret(yy, x) -= ret(y, x) * scale_to_0;
+                    mat_row_yy[x] -= mat_row_y[x] * scale_to_0;
+                    ret_row_yy[x] -= ret_row_y[x] * scale_to_0;
                 }
             }
         }
@@ -210,9 +239,9 @@ void Matrix::Print() const
 Matrix Matrix::Identity(int32_t size)
 {
     Matrix ret(size, size);
-    std::fill(ret.Data(), ret.Data() + size * size, 0.0f);
+    float* dst = ret.m_data_array.data();
     for (int32_t i = 0; i < size; i++) {
-        ret(i, i) = 1.0f;
+        dst[static_cast<size_t>(i) * size + i] = 1.0f;
     }
     return ret;
 }
