@@ -176,6 +176,18 @@ Matrix RotationMatrix::ConvertQuaternion2RotationMatrix(float x, float y, float 
 
 Matrix RotationMatrix::ConvertEulerMobile2RotationMatrix(RotationMatrix::EULER_ORDER order, float x, float y, float z)
 {
+    switch (order) {
+    case EULER_ORDER::XYZ:
+    case EULER_ORDER::XZY:
+    case EULER_ORDER::YXZ:
+    case EULER_ORDER::YZX:
+    case EULER_ORDER::ZXY:
+    case EULER_ORDER::ZYX:
+        break;
+    default:
+        return Matrix();
+    }
+
     Matrix mat3_rot(3, 3);
     float* m = mat3_rot.Data();
     const float cx = std::cos(x);

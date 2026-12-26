@@ -259,6 +259,24 @@ TEST_F(TestRotationMatrix, EulerFixed)
     test(10, 20, -30);
 }
 
+TEST_F(TestRotationMatrix, EulerInvalidOrder)
+{
+    const RotationMatrix::EULER_ORDER invalid_orders[] = {
+        static_cast<RotationMatrix::EULER_ORDER>(-1),
+        static_cast<RotationMatrix::EULER_ORDER>(6),
+        static_cast<RotationMatrix::EULER_ORDER>(99),
+    };
+    for (RotationMatrix::EULER_ORDER order : invalid_orders) {
+        Matrix mat_mobile = RotationMatrix::ConvertEulerMobile2RotationMatrix(order, 0.1f, 0.2f, 0.3f);
+        EXPECT_THROW(mat_mobile[0], std::out_of_range);
+        EXPECT_THROW(mat_mobile(0, 0), std::out_of_range);
+
+        Matrix mat_fixed = RotationMatrix::ConvertEulerFixed2RotationMatrix(order, 0.1f, 0.2f, 0.3f);
+        EXPECT_THROW(mat_fixed[0], std::out_of_range);
+        EXPECT_THROW(mat_fixed(0, 0), std::out_of_range);
+    }
+}
+
 TEST_F(TestRotationMatrix, PolarCoordinate)
 {
     auto test = [](float x, float y, float z) {
